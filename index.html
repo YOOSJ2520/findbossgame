@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>진짜 부문장님을 찾아라!</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      background-color: #071426;
+      color: #f8fafc;
+      font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      cursor: pointer;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    .slide.active {
+      opacity: 1;
+    }
+
+    .error-box {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      max-width: 460px;
+      width: calc(100% - 40px);
+      padding: 28px 24px;
+      border-radius: 16px;
+      background: rgba(11, 27, 48, 0.94);
+      border: 1px solid rgba(255, 215, 102, 0.45);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      z-index: 15;
+    }
+
+    .error-box[hidden] {
+      display: none;
+    }
+
+    .error-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: #ffd766;
+    }
+
+    .error-desc {
+      font-size: 14px;
+      line-height: 1.6;
+      color: #cbd5e1;
+      word-break: keep-all;
+    }
+
+    .error-file {
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      font-size: 13px;
+      color: #f8fafc;
+      word-break: break-all;
+    }
+
+    .file-btn {
+      display: inline-block;
+      margin: 4px auto 0;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: #ffd766;
+      color: #071426;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .file-btn:hover {
+      background: #ffe28a;
+    }
+
+    .controls-zone {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 92px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 18px;
+      z-index: 20;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(7, 20, 38, 0.8);
+      border: 1px solid rgba(255, 215, 102, 0.35);
+      backdrop-filter: blur(8px);
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      pointer-events: none;
+    }
+
+    .controls-zone:hover .controls {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .ctrl-btn {
+      border: none;
+      border-radius: 999px;
+      padding: 6px 12px;
+      background: rgba(255, 255, 255, 0.1);
+      color: #f8fafc;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .ctrl-btn:hover:not(:disabled) {
+      background: rgba(255, 215, 102, 0.28);
+    }
+
+    .ctrl-btn:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    .indicator {
+      min-width: 48px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffd766;
+    }
+  </style>
+</head>
+<body>
+  <main class="stage" id="stage" title="클릭하면 다음 화면으로 넘어갑니다"></main>
+
+  <div class="error-box" id="errorBox" hidden>
+    <div class="error-title">이미지를 불러올 수 없습니다</div>
+    <p class="error-desc">
+      이 HTML 파일과 이미지 4개를 같은 폴더에 두거나,<br />
+      아래 버튼으로 이미지 4개를 직접 선택해 주세요.
+    </p>
+    <div class="error-file" id="errorFile"></div>
+    <label class="file-btn" for="fileInput" tabindex="0">이미지 직접 선택</label>
+    <input type="file" id="fileInput" accept="image/*" multiple hidden />
+  </div>
+
+  <div class="controls-zone" id="controlsZone">
+    <div class="controls" id="controls">
+      <button type="button" class="ctrl-btn" id="prevBtn">◀ 이전</button>
+      <span class="indicator" id="indicator">1 / 4</span>
+      <button type="button" class="ctrl-btn" id="nextBtn">다음 ▶</button>
+      <button type="button" class="ctrl-btn" id="resetBtn">처음으로</button>
+      <button type="button" class="ctrl-btn" id="fullscreenBtn">전체화면</button>
+    </div>
+  </div>
+
+  <script>
+    const IMAGE_FILES = [
+      '부문장님을 찾아라 게임1.png',
+      '부문장님을 찾아라 게임2.png',
+      '부문장님을 찾아라 게임3.png',
+      '부문장님을 찾아라 게임4.png'
+    ];
+
+    const stage = document.getElementById('stage');
+    const errorBox = document.getElementById('errorBox');
+    const errorFile = document.getElementById('errorFile');
+    const fileInput = document.getElementById('fileInput');
+    const controls = document.getElementById('controls');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
+    const indicator = document.getElementById('indicator');
+
+    let slideElements = [];
+    let failedIndices = new Set();
+    let objectUrls = [];
+    let currentIndex = 0;
+
+    function clearObjectUrls() {
+      objectUrls.forEach((url) => URL.revokeObjectURL(url));
+      objectUrls = [];
+    }
+
+    function updateView() {
+      const total = slideElements.length;
+      slideElements.forEach((img, index) => {
+        img.classList.toggle('active', index === currentIndex);
+      });
+
+      indicator.textContent = total > 0 ? `${currentIndex + 1} / ${total}` : '0 / 0';
+      prevBtn.disabled = currentIndex <= 0;
+      nextBtn.disabled = currentIndex >= total - 1;
+
+      if (failedIndices.has(currentIndex)) {
+        errorFile.textContent = slideElements[currentIndex]?.dataset.label || '';
+        errorBox.hidden = false;
+      } else {
+        errorBox.hidden = true;
+      }
+    }
+
+    function buildSlides(sources) {
+      stage.innerHTML = '';
+      failedIndices.clear();
+      slideElements = [];
+
+      sources.forEach((src, index) => {
+        const img = document.createElement('img');
+        img.className = 'slide';
+        img.alt = `${index + 1}번 화면`;
+        img.draggable = false;
+        img.dataset.label = src.startsWith('blob:') ? `선택한 ${index + 1}번 이미지` : src;
+
+        img.addEventListener('load', () => {
+          failedIndices.delete(index);
+          updateView();
+        });
+
+        img.addEventListener('error', () => {
+          failedIndices.add(index);
+          updateView();
+        });
+
+        img.src = src;
+        stage.appendChild(img);
+        slideElements.push(img);
+      });
+
+      currentIndex = 0;
+      updateView();
+    }
+
+    function goToSlide(index) {
+      if (slideElements.length === 0) return;
+      currentIndex = Math.max(0, Math.min(index, slideElements.length - 1));
+      updateView();
+    }
+
+    function nextSlide() {
+      if (currentIndex < slideElements.length - 1) {
+        currentIndex += 1;
+        updateView();
+      }
+    }
+
+    function prevSlide() {
+      if (currentIndex > 0) {
+        currentIndex -= 1;
+        updateView();
+      }
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    }
+
+    stage.addEventListener('click', () => {
+      nextSlide();
+    });
+
+    controls.addEventListener('click', (e) => {
+      e.stopPropagation();
+    });
+
+    errorBox.addEventListener('click', (e) => {
+      e.stopPropagation();
+    });
+
+    prevBtn.addEventListener('click', () => {
+      prevSlide();
+      prevBtn.blur();
+    });
+
+    nextBtn.addEventListener('click', () => {
+      nextSlide();
+      nextBtn.blur();
+    });
+
+    resetBtn.addEventListener('click', () => {
+      goToSlide(0);
+      resetBtn.blur();
+    });
+
+    fullscreenBtn.addEventListener('click', () => {
+      toggleFullscreen();
+      fullscreenBtn.blur();
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+      fullscreenBtn.textContent = document.fullscreenElement ? '창 모드' : '전체화면';
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      const files = Array.from(e.target.files || []).sort((a, b) =>
+        a.name.localeCompare(b.name, 'ko', { numeric: true })
+      );
+      if (files.length === 0) return;
+
+      clearObjectUrls();
+      const urls = files.map((file) => {
+        const url = URL.createObjectURL(file);
+        objectUrls.push(url);
+        return url;
+      });
+      buildSlides(urls);
+      e.target.value = '';
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.target.closest('label, input')) return;
+
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter' || e.key === 'PageDown') {
+        e.preventDefault();
+        nextSlide();
+      } else if (e.key === 'ArrowLeft' || e.key === 'Backspace' || e.key === 'PageUp') {
+        e.preventDefault();
+        prevSlide();
+      } else if (e.key === 'Home' || e.key.toLowerCase() === 'r') {
+        e.preventDefault();
+        goToSlide(0);
+      } else if (e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        toggleFullscreen();
+      } else if (/^[1-9]$/.test(e.key)) {
+        const targetIndex = Number(e.key) - 1;
+        if (targetIndex < slideElements.length) {
+          goToSlide(targetIndex);
+        }
+      }
+    });
+
+    window.addEventListener('beforeunload', clearObjectUrls);
+
+    buildSlides(IMAGE_FILES);
+  </script>
+</body>
+</html>
