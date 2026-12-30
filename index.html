@@ -170,12 +170,9 @@
     #fx,#layer{position:fixed;pointer-events:none;}
     #fx{inset:0;z-index:12;}
     #layer{z-index:11;}
-    .card{position:absolute;top:39%;height:52%;width:17.6%;border-radius:14px;pointer-events:auto;cursor:pointer;}
+    .card{position:absolute;top:39%;height:52%;width:17.6%;border-radius:14px;}
     #layer.off{display:none;}
-    .card:hover{box-shadow:inset 0 0 0 3px rgba(255,215,102,.6);}
     .card.lit{box-shadow:0 0 0 6px #ffd766,0 0 60px 18px #ffd766,0 0 0 200vmax rgba(0,0,0,.6);z-index:2;}
-    .vote{position:absolute;top:-4%;right:4%;min-width:2.2em;padding:.15em .5em;border-radius:99px;background:#e11d48;border:2px solid #fff;font-weight:700;font-size:clamp(14px,2vw,34px);text-align:center;}
-    .vote:empty{display:none;}
     #timer{position:fixed;top:3%;right:3%;z-index:14;width:2.6em;height:2.6em;border-radius:50%;display:grid;place-items:center;background:#071426;border:5px solid #ffd766;font-size:clamp(24px,4vw,64px);font-weight:700;}
     #timer.hot{border-color:#f43f5e;color:#f43f5e;animation:beat 1s infinite;}
     #timer[hidden],#start[hidden]{display:none;}
@@ -194,7 +191,7 @@
   <div id="timer" hidden></div>
   <div id="start">
     <h1>진짜 부문장님을 찾아라!</h1>
-    <p>Space / → 다음 화면 &nbsp; T 10초 타이머<br>과자 공개 화면: 카드 클릭 +1표, 우클릭 −1표<br>정답은 두구두구 추첨 후 공개됩니다 (M 소리 끄기, R 처음으로)</p>
+    <p>Space / → 다음 화면 &nbsp; T 10초 타이머<br>정답은 두구두구 추첨 후 공개됩니다 (M 소리 끄기, R 처음으로)</p>
     <button id="startBtn" type="button">게임 시작</button>
   </div>
 
@@ -412,7 +409,6 @@
     const $ = (id) => document.getElementById(id);
     const startEl = $('start'), layer = $('layer'), timerEl = $('timer'), fx = $('fx');
     let spinning = false, muted = false, ac = null, tick = null, shown = 0, rain = null;
-    const votes = [0, 0, 0, 0, 0];
 
     function tone(freq, dur = 0.12, delay = 0, type = 'triangle', vol = 0.2) {
       if (muted || !ac) return;
@@ -428,19 +424,10 @@
       [523, 659, 784, 1047].forEach((f) => tone(f, 1.4, 0.55, 'triangle', 0.12));
     }
 
-    const cards = [228, 532, 836, 1140, 1444].map((x, i) => {
+    const cards = [228, 532, 836, 1140, 1444].map((x) => {
       const c = document.createElement('div');
       c.className = 'card';
       c.style.left = (x / 1672 * 100 - 8.8) + '%';
-      c.innerHTML = '<span class="vote"></span>';
-      const add = (n) => {
-        if (spinning) return;
-        votes[i] = Math.max(0, votes[i] + n);
-        c.firstChild.textContent = votes[i] ? votes[i] + '표' : '';
-        tone(n > 0 ? 880 : 330);
-      };
-      c.addEventListener('click', () => add(1));
-      c.addEventListener('contextmenu', (e) => { e.preventDefault(); add(-1); });
       layer.appendChild(c);
       return c;
     });
@@ -512,12 +499,10 @@
     });
     $('timerBtn').addEventListener('click', (e) => { startTimer(); e.target.blur(); });
     $('muteBtn').addEventListener('click', (e) => { muted = !muted; e.target.textContent = muted ? '소리 켜기' : '소리 끄기'; e.target.blur(); });
-    $('resetBtn').addEventListener('click', () => { if (spinning) return; votes.fill(0); cards.forEach((c) => c.firstChild.textContent = ''); });
     document.addEventListener('keydown', (e) => {
       const k = e.code;
       if (k === 'KeyT') startTimer();
       if (k === 'KeyM') $('muteBtn').click();
-      if ((k === 'KeyR' || k === 'Home') && !spinning) { votes.fill(0); cards.forEach((c) => c.firstChild.textContent = ''); }
     });
     fit();
 
